@@ -102,6 +102,12 @@
       <button class="mode-btn" data-mode="lava"><span class="mode-icon">🌋</span><span class="mode-name">Lava Plasma</span></button>
       <button class="mode-btn" data-mode="forest"><span class="mode-icon">🌲</span><span class="mode-name">Forest</span></button>
       <button class="mode-btn" data-mode="neon"><span class="mode-icon">⚡</span><span class="mode-name">Neon City</span></button>
+      <button class="mode-btn" data-mode="holographic"><span class="mode-icon">🌈</span><span class="mode-name">Holographic</span></button>
+      <button class="mode-btn" data-mode="marble"><span class="mode-icon">⬭</span><span class="mode-name">Marble</span></button>
+      <button class="mode-btn" data-mode="glitch"><span class="mode-icon">▓</span><span class="mode-name">Glitch</span></button>
+      <button class="mode-btn" data-mode="bokeh"><span class="mode-icon">◉</span><span class="mode-name">Bokeh</span></button>
+      <button class="mode-btn" data-mode="smoke"><span class="mode-icon">◌</span><span class="mode-name">Smoke</span></button>
+      <button class="mode-btn" data-mode="mesh"><span class="mode-icon">⬗</span><span class="mode-name">Mesh</span></button>
     </div>
     <div class="section-label">Resolution</div>
     <div class="res-grid">
@@ -792,6 +798,234 @@ function drawNeon(ctx,w,h,rng,p) {
   ctx.shadowBlur=0;
 }
 
+// ── HOLOGRAPHIC ──
+function drawHolographic(ctx,w,h,rng,p) {
+  const noise=buildNoise(rng),cols=getPalCols(),bg=cols[cols.length-1];
+  const sc=0.0012+p.scale/100*0.004,step=2;
+  const imgD=ctx.createImageData(w,h),data=imgD.data;
+  for(let i=0;i<data.length;i+=4){data[i]=bg[0];data[i+1]=bg[1];data[i+2]=bg[2];data[i+3]=255;}
+  for(let y=0;y<h;y+=step){for(let x=0;x<w;x+=step){
+    const n1=fbm(noise,x*sc,y*sc,5)*0.5+0.5;
+    const n2=fbm(noise,x*sc+4.1,y*sc+3.7,4)*0.5+0.5;
+    const sweep=((x/w*0.7+y/h*0.3)+n1*p.complexity/100*0.7)%1;
+    const col=sampleGrad(cols,sweep);
+    const rc=applyColor(col,p.saturation/100,bg);
+    const shine=n2*(0.5+p.contrast/150)+0.25;
+    const rv=Math.min(255,rc[0]*shine+n2*25)|0;
+    const gv=Math.min(255,rc[1]*shine+n2*15)|0;
+    const bv=Math.min(255,rc[2]*shine+n2*35)|0;
+    for(let dy=0;dy<step&&y+dy<h;dy++){for(let dx=0;dx<step&&x+dx<w;dx++){
+      const idx=((y+dy)*w+(x+dx))*4;
+      data[idx]=rv;data[idx+1]=gv;data[idx+2]=bv;data[idx+3]=255;
+    }}
+  }}
+  ctx.putImageData(imgD,0,0);
+  const streaks=20+p.glow*0.5|0;
+  for(let i=0;i<streaks;i++){
+    const sx=rng()*w,sy=rng()*h,len=100+rng()*600,ang=rng()*Math.PI;
+    const col=sampleGrad(cols,rng());
+    const rc=applyColor(col,p.saturation/100,bg);
+    const sg=ctx.createLinearGradient(sx,sy,sx+Math.cos(ang)*len,sy+Math.sin(ang)*len);
+    sg.addColorStop(0,'rgba(255,255,255,0)');
+    sg.addColorStop(0.45,rgbStr(...rc,0.08+p.glow/500));
+    sg.addColorStop(0.5,`rgba(255,255,255,${0.05+p.glow/600})`);
+    sg.addColorStop(0.55,rgbStr(...rc,0.08+p.glow/500));
+    sg.addColorStop(1,'rgba(255,255,255,0)');
+    ctx.strokeStyle=sg;ctx.lineWidth=0.8+p.scale/100*2.5;
+    ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+Math.cos(ang)*len,sy+Math.sin(ang)*len);ctx.stroke();
+  }
+}
+
+// ── MARBLE ──
+function drawMarble(ctx,w,h,rng,p) {
+  const noise=buildNoise(rng),cols=getPalCols(),bg=cols[cols.length-1];
+  const sc=0.0007+p.scale/100*0.0025,step=2;
+  const imgD=ctx.createImageData(w,h),data=imgD.data;
+  const veins=2+p.density/100*7,oct=4+p.complexity/100*4|0;
+  for(let y=0;y<h;y+=step){for(let x=0;x<w;x+=step){
+    const turb=fbm(noise,x*sc,y*sc,oct)*p.complexity/100*3.5;
+    const stripe=Math.sin((x+y*0.6)*sc*10+turb*3)*0.5+0.5;
+    const vein=Math.pow(Math.abs(Math.sin(stripe*Math.PI*veins)),0.2+p.contrast/180);
+    const col=sampleGrad(cols,vein*0.88);
+    const rc=applyColor(col,p.saturation/100,bg);
+    for(let dy=0;dy<step&&y+dy<h;dy++){for(let dx=0;dx<step&&x+dx<w;dx++){
+      const idx=((y+dy)*w+(x+dx))*4;
+      data[idx]=rc[0]|0;data[idx+1]=rc[1]|0;data[idx+2]=rc[2]|0;data[idx+3]=255;
+    }}
+  }}
+  ctx.putImageData(imgD,0,0);
+  if(p.glow>20){
+    const og=ctx.createLinearGradient(0,0,w*0.6,h*0.4);
+    og.addColorStop(0,`rgba(255,255,255,${p.glow/700})`);
+    og.addColorStop(0.5,'rgba(255,255,255,0)');
+    og.addColorStop(1,`rgba(255,255,255,${p.glow/1400})`);
+    ctx.fillStyle=og;ctx.fillRect(0,0,w,h);
+  }
+}
+
+// ── GLITCH ──
+function drawGlitch(ctx,w,h,rng,p) {
+  const noise=buildNoise(rng),cols=getPalCols(),bg=cols[cols.length-1];
+  const sc=0.002+p.scale/100*0.005,step=2;
+  const base=ctx.createImageData(w,h),bd=base.data;
+  for(let y=0;y<h;y+=step){for(let x=0;x<w;x+=step){
+    const n=fbm(noise,x*sc,y*sc,4)*0.5+0.5;
+    const col=sampleGrad(cols,n),rc=applyColor(col,p.saturation/100,bg);
+    for(let dy=0;dy<step&&y+dy<h;dy++){for(let dx=0;dx<step&&x+dx<w;dx++){
+      const idx=((y+dy)*w+(x+dx))*4;
+      bd[idx]=rc[0]|0;bd[idx+1]=rc[1]|0;bd[idx+2]=rc[2]|0;bd[idx+3]=255;
+    }}
+  }}
+  const out=new ImageData(new Uint8ClampedArray(bd),w,h),od=out.data;
+  const slices=15+p.complexity*0.35|0;
+  for(let s=0;s<slices;s++){
+    if(rng()<0.6){
+      const sy=rng()*h|0,sh=1+rng()*p.density*0.7|0;
+      const shift=((rng()-0.5)*p.complexity*6)|0;
+      const aber=p.glow>35?rng()*p.glow*0.35|0:0;
+      for(let dy=0;dy<sh&&sy+dy<h;dy++){
+        const row=sy+dy;
+        for(let x=0;x<w;x++){
+          const sx2=((x-shift)%w+w)%w;
+          const dIdx=(row*w+x)*4;
+          if(aber>0){
+            const rX=((x-shift-aber)%w+w)%w,bX=((x-shift+aber)%w+w)%w;
+            od[dIdx]=bd[(row*w+rX)*4];
+            od[dIdx+1]=bd[(row*w+sx2)*4+1];
+            od[dIdx+2]=bd[(row*w+bX)*4+2];
+          }else{
+            const sIdx=(row*w+sx2)*4;
+            od[dIdx]=bd[sIdx];od[dIdx+1]=bd[sIdx+1];od[dIdx+2]=bd[sIdx+2];
+          }
+          od[dIdx+3]=255;
+        }
+      }
+    }
+  }
+  ctx.putImageData(out,0,0);
+  const numBars=p.density/100*8|0;
+  for(let i=0;i<numBars;i++){
+    const bx=rng()*w,barW=2+rng()*22;
+    const col=sampleGrad(cols,rng());
+    ctx.fillStyle=rgbStr(...applyColor(col,p.saturation/100,bg),0.12+rng()*0.3);
+    ctx.fillRect(bx,0,barW,h);
+  }
+}
+
+// ── BOKEH ──
+function drawBokeh(ctx,w,h,rng,p) {
+  const cols=getPalCols(),bg=cols[cols.length-1];
+  const bgGrad=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.max(w,h)*0.65);
+  const mid=lerpColor(bg,cols[2],0.2);
+  bgGrad.addColorStop(0,rgbStr(...mid));bgGrad.addColorStop(1,rgbStr(...bg));
+  ctx.fillStyle=bgGrad;ctx.fillRect(0,0,w,h);
+  const count=20+p.density*4|0;
+  for(let i=0;i<count;i++){
+    const x=rng()*w,y=rng()*h,size=25+rng()*p.scale*4.5;
+    const col=sampleGrad(cols,rng()*0.85);
+    const rc=applyColor(col,p.saturation/100,bg);
+    const alpha=0.03+rng()*0.13;
+    const bokehGrad=ctx.createRadialGradient(x,y,0,x,y,size);
+    bokehGrad.addColorStop(0,rgbStr(...rc,alpha*0.15));
+    bokehGrad.addColorStop(0.6,rgbStr(...rc,alpha*0.5));
+    bokehGrad.addColorStop(0.85,rgbStr(...rc,alpha*2));
+    bokehGrad.addColorStop(1,rgbStr(...rc,0));
+    ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.fillStyle=bokehGrad;ctx.fill();
+    if(p.glow>20){
+      ctx.shadowColor=rgbStr(...col);ctx.shadowBlur=size*p.glow/280;
+      ctx.beginPath();ctx.arc(x,y,size*0.86,0,Math.PI*2);
+      ctx.strokeStyle=rgbStr(...rc,alpha*1.8);ctx.lineWidth=0.8+p.contrast/130;ctx.stroke();
+      ctx.shadowBlur=0;
+    }
+  }
+  const specks=60+p.density*14|0;
+  for(let i=0;i<specks;i++){
+    const x=rng()*w,y=rng()*h,r=rng()*2.5;
+    const col=sampleGrad(cols,rng()*0.85);
+    if(p.glow>15){ctx.shadowColor=rgbStr(...col);ctx.shadowBlur=r*5;}
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=rgbStr(...applyColor(col,p.saturation/100,bg),0.5+rng()*0.5);ctx.fill();
+  }
+  ctx.shadowBlur=0;
+}
+
+// ── SMOKE ──
+function drawSmoke(ctx,w,h,rng,p) {
+  const noise=buildNoise(rng),cols=getPalCols(),bg=cols[cols.length-1];
+  ctx.fillStyle=rgbStr(...bg);ctx.fillRect(0,0,w,h);
+  const blobs=12+p.density*2|0,sc=0.003+p.scale/100*0.006;
+  for(let i=0;i<blobs;i++){
+    const cx=rng()*w,cy=rng()*h;
+    const size=w*(0.08+rng()*p.scale/100*0.28+0.04);
+    const col=sampleGrad(cols,rng()*0.88);
+    const rc=applyColor(col,p.saturation/100,bg);
+    const alpha=0.05+rng()*0.18;
+    const nx=fbm(noise,cx*sc,cy*sc,4)*size*0.4;
+    const ny=fbm(noise,cx*sc+5.2,cy*sc+5.2,4)*size*0.4;
+    const smokeGrad=ctx.createRadialGradient(cx+nx,cy+ny,0,cx,cy,size);
+    smokeGrad.addColorStop(0,rgbStr(...rc,alpha*2));
+    smokeGrad.addColorStop(0.45,rgbStr(...rc,alpha));
+    smokeGrad.addColorStop(1,rgbStr(...rc,0));
+    ctx.fillStyle=smokeGrad;ctx.fillRect(0,0,w,h);
+  }
+  if(p.glow>15){
+    const strands=15+p.complexity/100*25|0,sc2=0.003+p.scale/100*0.005;
+    for(let i=0;i<strands;i++){
+      const col=sampleGrad(cols,rng()*0.85);
+      const rc=applyColor(col,p.saturation/100,bg);
+      ctx.shadowColor=rgbStr(...col);ctx.shadowBlur=18*p.glow/100;
+      ctx.strokeStyle=rgbStr(...rc,0.1+p.glow/400);ctx.lineWidth=1+rng()*3;
+      ctx.beginPath();
+      let lx=rng()*w,ly=rng()*h;ctx.moveTo(lx,ly);
+      for(let s=0;s<60;s++){
+        const angle=fbm(noise,lx*sc2,ly*sc2,3)*Math.PI*3;
+        lx+=Math.cos(angle)*12;ly+=Math.sin(angle)*12;
+        if(lx<0||lx>w||ly<0||ly>h)break;
+        ctx.lineTo(lx,ly);
+      }
+      ctx.stroke();
+    }
+    ctx.shadowBlur=0;
+  }
+}
+
+// ── MESH ──
+function drawMesh(ctx,w,h,rng,p) {
+  const cols=getPalCols(),bg=cols[cols.length-1];
+  const gx=3+p.complexity/100*4|0,gy=2+p.complexity/100*3|0;
+  const pts=[];
+  for(let j=0;j<=gy;j++){for(let i=0;i<=gx;i++){
+    const bx=(i/gx)*w,by=(j/gy)*h;
+    const jx=(rng()-0.5)*(w/gx)*0.6,jy=(rng()-0.5)*(h/gy)*0.6;
+    pts.push({x:Math.max(0,Math.min(w,bx+jx)),y:Math.max(0,Math.min(h,by+jy)),col:sampleGrad(cols,rng()*0.9)});
+  }}
+  const step=Math.max(1,4-p.density/30|0);
+  const imgD=ctx.createImageData(w,h),data=imgD.data;
+  const power=3+p.complexity/100*3,sat=p.saturation/100,ct=p.contrast/100;
+  for(let y=0;y<h;y+=step){for(let x=0;x<w;x+=step){
+    let cr=0,cg=0,cb=0,tw=0;
+    for(const pt of pts){
+      const dx=x-pt.x,dy=y-pt.y,dist=Math.sqrt(dx*dx+dy*dy);
+      if(dist<0.5){cr=pt.col[0];cg=pt.col[1];cb=pt.col[2];tw=1e9;break;}
+      const wt=1/Math.pow(dist,power);
+      cr+=pt.col[0]*wt;cg+=pt.col[1]*wt;cb+=pt.col[2]*wt;tw+=wt;
+    }
+    const rc=applyColor([cr/tw,cg/tw,cb/tw],sat,bg);
+    for(let dy=0;dy<step&&y+dy<h;dy++){for(let dx=0;dx<step&&x+dx<w;dx++){
+      const idx=((y+dy)*w+(x+dx))*4;
+      data[idx]=rc[0]*ct|0;data[idx+1]=rc[1]*ct|0;data[idx+2]=rc[2]*ct|0;data[idx+3]=255;
+    }}
+  }}
+  ctx.putImageData(imgD,0,0);
+  if(p.glow>15){
+    for(const pt of pts){
+      const pg=ctx.createRadialGradient(pt.x,pt.y,0,pt.x,pt.y,w*0.14);
+      pg.addColorStop(0,rgbStr(...pt.col,p.glow/700));pg.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.fillStyle=pg;ctx.fillRect(0,0,w,h);
+    }
+  }
+}
+
 // ═══ MAIN GENERATE ═══
 function getParams() {
   return {
@@ -825,7 +1059,7 @@ async function generate() {
   const ctx=setupCanvas();
   const seed=+document.getElementById('seed-input').value;
   const rng=createRNG(seed),params=getParams();
-  const map={aurora:drawAurora,geometric:drawGeometric,flow:drawFlow,voronoi:drawVoronoi,mandelbrot:drawMandelbrot,cityscape:drawCityscape,nebula:drawNebula,crystal:drawCrystal,topography:drawTopography,particle:drawParticle,waves:drawWaves,minimal:drawMinimal,galaxy:drawGalaxy,circuit:drawCircuit,mosaic:drawMosaic,lava:drawLava,forest:drawForest,neon:drawNeon};
+  const map={aurora:drawAurora,geometric:drawGeometric,flow:drawFlow,voronoi:drawVoronoi,mandelbrot:drawMandelbrot,cityscape:drawCityscape,nebula:drawNebula,crystal:drawCrystal,topography:drawTopography,particle:drawParticle,waves:drawWaves,minimal:drawMinimal,galaxy:drawGalaxy,circuit:drawCircuit,mosaic:drawMosaic,lava:drawLava,forest:drawForest,neon:drawNeon,holographic:drawHolographic,marble:drawMarble,glitch:drawGlitch,bokeh:drawBokeh,smoke:drawSmoke,mesh:drawMesh};
   if(map[currentMode])map[currentMode](ctx,canvasW,canvasH,rng,params);
   applyPostFX(ctx,canvasW,canvasH,params);
   generating=false;
